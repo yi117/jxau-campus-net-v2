@@ -188,6 +188,7 @@
           <Button x:Name="NavAccount" Content="账号" Style="{StaticResource NavButton}"/>
           <Button x:Name="NavSettings" Content="设置" Style="{StaticResource NavButton}"/>
           <Button x:Name="NavLogs" Content="日志" Style="{StaticResource NavButton}"/>
+          <Button x:Name="NavTest" Content="测试" Style="{StaticResource NavButton}"/>
           <Button x:Name="NavAbout" Content="关于" Style="{StaticResource NavButton}"/>
         </StackPanel>
       </DockPanel>
@@ -439,9 +440,34 @@
           </Border>
         </Grid>
 
+        <!-- ============ 测试 ============ -->
+        <Grid x:Name="PageTest" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+
+          <Border Grid.Row="0" Style="{StaticResource CardStyle}">
+            <StackPanel>
+              <TextBlock Text="断网测试" FontWeight="SemiBold" Foreground="#334155"/>
+              <TextBlock Text="一键断开当前 Wi-Fi 连接，用来验证守护进程能否自动重连并重新登录。"
+                         Foreground="#64748B" Margin="0,6,0,0" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                <Button x:Name="BtnDisconnect" Content="一键断网" Style="{StaticResource WarnButton}"
+                        ToolTip="断开当前无线连接（netsh wlan disconnect）；守护进程会在下一轮巡检时尝试自动重连"/>
+                <TextBlock x:Name="TxtDisconnectState" VerticalAlignment="Center" Foreground="#64748B"
+                           Margin="10,0,0,0" Text=""/>
+              </StackPanel>
+              <TextBlock Text="断开后守护进程会在下一轮巡检（默认 30 秒）发现没有默认网关，并按配置的 Wi-Fi 重连冷却时间尝试连接保存的 JXAU。整个过程会写进「日志」页。"
+                         Foreground="#94A3B8" FontSize="11.5" Margin="0,12,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
         <!-- ============ 关于 ============ -->
         <Grid x:Name="PageAbout" Visibility="Collapsed">
           <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -449,7 +475,7 @@
 
           <Border Grid.Row="0" Style="{StaticResource CardStyle}">
             <StackPanel>
-              <TextBlock Text="江农校园网守卫 v2" FontSize="16" FontWeight="SemiBold" Foreground="#0F172A"/>
+              <TextBlock x:Name="TxtVersion" Text="江农校园网守卫" FontSize="16" FontWeight="SemiBold" Foreground="#0F172A"/>
               <TextBlock Text="自动登录 / 掉线重连 / 会话保活" Foreground="#64748B" Margin="0,4,0,16"/>
               <TextBlock x:Name="TxtAboutPaths" Text="" TextWrapping="Wrap" Foreground="#475569"
                          FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" LineHeight="20"/>
@@ -460,7 +486,24 @@
             </StackPanel>
           </Border>
 
-          <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,12,0,0"
+          <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,12,0,0">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="检查更新" FontWeight="SemiBold" Foreground="#334155"/>
+                <TextBlock x:Name="TxtUpdateState" Text="" Foreground="#64748B"
+                           Margin="0,6,16,0" TextWrapping="Wrap"/>
+              </StackPanel>
+              <Button x:Name="BtnCheckUpdate" Grid.Column="1" Content="检查更新" VerticalAlignment="Center"
+                      Style="{StaticResource BaseButton}" Margin="0"
+                      ToolTip="查询 GitHub Releases 的最新版本；有新版会给出发布页链接"/>
+            </Grid>
+          </Border>
+
+          <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="0,12,0,0"
                   Background="#FFF1F2" BorderBrush="#F5C2C9">
             <Grid>
               <Grid.ColumnDefinitions>

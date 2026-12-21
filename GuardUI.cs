@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Management;
+using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -90,18 +91,20 @@ namespace JxauGuardUI
         private Dictionary<string, object> _uiConfig;
 
         private TextBlock _txtPhase, _txtMessage, _txtRun, _txtUserIndex, _txtLogins, _txtBudget, _txtFooter, _txtAccount, _txtAutoStart, _txtScript;
-        private TextBlock _txtHead, _txtCredState, _txtAutoStartDetail, _txtScriptDetail, _txtTimeoutHint, _txtBackground, _txtAboutPaths;
+        private TextBlock _txtHead, _txtCredState, _txtAutoStartDetail, _txtScriptDetail, _txtTimeoutHint, _txtBackground, _txtAboutPaths, _txtDisconnectState, _txtUpdateState, _txtVersion;
         private TextBox _txtLog, _txtLogPreview, _txtUser, _txtTimeout, _txtTitle;
         private PasswordBox _pwdMain, _pwdConfirm;
         private Button _btnStart, _btnPause, _btnRestart, _btnSaveCred, _btnInstall, _btnPickScript;
-        private Button _btnSaveTimeout, _btnSaveTitle, _btnPickBg, _btnResetBg, _btnOpenLog, _btnClearLog, _btnUninstall;
-        private Button _navOverview, _navAccount, _navSettings, _navLogs, _navAbout;
-        private Grid _pageOverview, _pageAccount, _pageSettings, _pageLogs, _pageAbout;
+        private Button _btnSaveTimeout, _btnSaveTitle, _btnPickBg, _btnResetBg, _btnOpenLog, _btnClearLog, _btnUninstall, _btnDisconnect, _btnCheckUpdate;
+        private Button _navOverview, _navAccount, _navSettings, _navLogs, _navTest, _navAbout;
+        private Grid _pageOverview, _pageAccount, _pageSettings, _pageLogs, _pageTest, _pageAbout;
         private Rectangle _bgImage, _bgOverlay;
         private Brush _defaultBgBrush;
         private string _currentBgPath;
 
         private readonly DispatcherTimer _timer;
+        private const string AppVersion = "2.0.3";
+        private const string ReleaseApiUrl = "https://api.github.com/repos/yi117/jxau-campus-net-v2/releases/latest";
         private bool _scriptOk;
         private DateTime _lastLogWrite = DateTime.MinValue;
         private long _lastLogLen = -1;
@@ -199,16 +202,23 @@ namespace JxauGuardUI
             _btnOpenLog = Find<Button>("BtnOpenLog");
             _btnClearLog = Find<Button>("BtnClearLog");
             _btnUninstall = Find<Button>("BtnUninstall");
+            _btnDisconnect = Find<Button>("BtnDisconnect");
+            _txtDisconnectState = Find<TextBlock>("TxtDisconnectState");
+            _btnCheckUpdate = Find<Button>("BtnCheckUpdate");
+            _txtUpdateState = Find<TextBlock>("TxtUpdateState");
+            _txtVersion = Find<TextBlock>("TxtVersion");
 
             _navOverview = Find<Button>("NavOverview");
             _navAccount = Find<Button>("NavAccount");
             _navSettings = Find<Button>("NavSettings");
             _navLogs = Find<Button>("NavLogs");
+            _navTest = Find<Button>("NavTest");
             _navAbout = Find<Button>("NavAbout");
             _pageOverview = Find<Grid>("PageOverview");
             _pageAccount = Find<Grid>("PageAccount");
             _pageSettings = Find<Grid>("PageSettings");
             _pageLogs = Find<Grid>("PageLogs");
+            _pageTest = Find<Grid>("PageTest");
             _pageAbout = Find<Grid>("PageAbout");
 
             _bgImage = Find<Rectangle>("BgImage");
@@ -219,6 +229,7 @@ namespace JxauGuardUI
             _navAccount.Click += (s, e) => SetPage(_pageAccount, _navAccount);
             _navSettings.Click += (s, e) => SetPage(_pageSettings, _navSettings);
             _navLogs.Click += (s, e) => SetPage(_pageLogs, _navLogs);
+            _navTest.Click += (s, e) => SetPage(_pageTest, _navTest);
             _navAbout.Click += (s, e) => SetPage(_pageAbout, _navAbout);
 
             _btnStart.Click += (s, e) => StartGuard();
@@ -234,11 +245,15 @@ namespace JxauGuardUI
             _btnOpenLog.Click += (s, e) => OpenLogFolder();
             _btnClearLog.Click += (s, e) => ClearLogs();
             _btnUninstall.Click += (s, e) => RunUninstall();
+            _btnDisconnect.Click += (s, e) => DisconnectWifi();
+            _btnCheckUpdate.Click += (s, e) => CheckForUpdates();
 
             _txtTimeout.TextChanged += (s, e) => UpdateTimeoutHint();
 
             _txtFooter.Text = "脚本目录：" + _scriptDir + "    ·    数据目录：" + _runtimeDir;
             _txtAboutPaths.Text = "脚本目录\n  " + _scriptDir + "\n\n数据目录\n  " + _runtimeDir;
+            _txtVersion.Text = "江农校园网守卫 v" + AppVersion;
+            _txtUpdateState.Text = "当前版本 v" + AppVersion + "。点右边按钮查询 GitHub 上有没有新版本。";
 
             SetPage(_pageOverview, _navOverview);
             LoadSettingsIntoUi();
@@ -248,8 +263,8 @@ namespace JxauGuardUI
 
         private void SetPage(Grid page, Button nav)
         {
-            var pages = new[] { _pageOverview, _pageAccount, _pageSettings, _pageLogs, _pageAbout };
-            var navs = new[] { _navOverview, _navAccount, _navSettings, _navLogs, _navAbout };
+            var pages = new[] { _pageOverview, _pageAccount, _pageSettings, _pageLogs, _pageTest, _pageAbout };
+            var navs = new[] { _navOverview, _navAccount, _navSettings, _navLogs, _navTest, _navAbout };
 
             for (int i = 0; i < pages.Length; i++)
             {
@@ -711,6 +726,7 @@ namespace JxauGuardUI
             sb.AppendLine("pages.overview=" + (_pageOverview.Visibility == Visibility.Visible));
             sb.AppendLine("pages.account=" + _pageAccount.Visibility);
             sb.AppendLine("pages.settings=" + _pageSettings.Visibility);
+            sb.AppendLine("pages.test=" + _pageTest.Visibility);
 
             // 页面切换自检：五个页面逐个切一遍，确认没有异常
             try
@@ -718,6 +734,7 @@ namespace JxauGuardUI
                 SetPage(_pageAccount, _navAccount);
                 SetPage(_pageSettings, _navSettings);
                 SetPage(_pageLogs, _navLogs);
+                SetPage(_pageTest, _navTest);
                 SetPage(_pageAbout, _navAbout);
                 SetPage(_pageOverview, _navOverview);
                 sb.AppendLine("pageSwitch=ok");
@@ -861,6 +878,132 @@ namespace JxauGuardUI
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             Refresh();
+        }
+
+        private static Version ParseVersion(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return new Version(0, 0);
+            string s = text.Trim().TrimStart('v', 'V');
+            int cut = s.IndexOfAny(new[] { '-', '+' });
+            if (cut >= 0) s = s.Substring(0, cut);
+            Version v;
+            return Version.TryParse(s, out v) ? v : new Version(0, 0);
+        }
+
+        private void CheckForUpdates()
+        {
+            _btnCheckUpdate.IsEnabled = false;
+            _txtUpdateState.Text = "正在检查更新…";
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string tag = null, url = null, notes = null, error = null;
+                try
+                {
+                    using (var wc = new WebClient())
+                    {
+                        wc.Encoding = Encoding.UTF8;
+                        wc.Headers.Add("User-Agent", "jxau-campus-net-ui/" + AppVersion);
+                        wc.Headers.Add("Accept", "application/vnd.github+json");
+                        string json = wc.DownloadString(ReleaseApiUrl);
+                        Dictionary<string, object> d = Deserialize(json);
+                        tag = ToStr(d, "tag_name");
+                        url = ToStr(d, "html_url");
+                        notes = ToStr(d, "body");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+
+                Window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _btnCheckUpdate.IsEnabled = true;
+
+                    if (error != null)
+                    {
+                        _txtUpdateState.Text = "检查失败：" + error;
+                        MessageBox.Show(Window,
+                            "检查更新失败：\n" + error +
+                            "\n\n如果网络受限，可以直接打开：\nhttps://github.com/yi117/jxau-campus-net-v2/releases",
+                            "检查更新", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    Version local = ParseVersion(AppVersion);
+                    Version remote = ParseVersion(tag);
+
+                    if (remote > local)
+                    {
+                        _txtUpdateState.Text = "发现新版本 " + tag + "（当前 v" + AppVersion + "）";
+                        string shortNotes = (notes ?? "").Trim();
+                        if (shortNotes.Length > 300) shortNotes = shortNotes.Substring(0, 300) + "…";
+
+                        MessageBoxResult r = MessageBox.Show(Window,
+                            "发现新版本 " + tag + "（当前 v" + AppVersion + "）。\n\n" + shortNotes +
+                            "\n\n要打开发布页下载吗？",
+                            "检查更新", MessageBoxButton.YesNo, MessageBoxImage.Information);
+
+                        if (r == MessageBoxResult.Yes && !string.IsNullOrEmpty(url))
+                        {
+                            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+                        }
+                    }
+                    else if (remote == local)
+                    {
+                        _txtUpdateState.Text = "已是最新版本（" + tag + "）";
+                        MessageBox.Show(Window, "已是最新版本（" + tag + "）。", "检查更新",
+                            MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        _txtUpdateState.Text = "本地版本 v" + AppVersion + " 比线上最新发布 " + tag + " 还新（可能还没发布）。";
+                        MessageBox.Show(Window,
+                            "本地版本 v" + AppVersion + " 比线上最新发布 " + tag + " 还新。\n可能这是还在测试、尚未发布的版本。",
+                            "检查更新", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }));
+            });
+        }
+
+        private void DisconnectWifi()
+        {
+            try
+            {
+                _btnDisconnect.IsEnabled = false;
+                _txtDisconnectState.Text = "正在断开…";
+
+                var psi = new ProcessStartInfo(
+                    Path.Combine(Environment.SystemDirectory, "netsh.exe"),
+                    "wlan disconnect")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                using (Process p = Process.Start(psi))
+                {
+                    if (p == null) throw new InvalidOperationException("没能启动 netsh.exe");
+                    if (!p.WaitForExit(10000)) throw new TimeoutException("系统没有响应，请检查无线网卡状态");
+                    if (p.ExitCode != 0) throw new InvalidOperationException("netsh 退出码 " + p.ExitCode);
+                }
+
+                _txtDisconnectState.Text = "已断开（" + DateTime.Now.ToString("HH:mm:ss") + "）";
+                MessageBox.Show(Window,
+                    "已断开当前 Wi-Fi。\n守护进程会在下一轮巡检（默认 30 秒内）发现断网并尝试自动重连，过程见「日志」页。",
+                    "一键断网", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                _txtDisconnectState.Text = "断网失败";
+                MessageBox.Show(Window, "断网失败：" + ex.Message, "一键断网",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _btnDisconnect.IsEnabled = true;
+            }
         }
 
         private void OpenLogFolder()
